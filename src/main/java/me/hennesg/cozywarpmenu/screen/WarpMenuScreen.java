@@ -7,6 +7,7 @@ import me.hennesg.cozywarpmenu.layout.Layouts;
 import me.hennesg.cozywarpmenu.layout.WarpLayout;
 import me.hennesg.cozywarpmenu.layout.WarpLayout.Island;
 import me.hennesg.cozywarpmenu.layout.WarpLayout.Warp;
+import me.hennesg.cozywarpmenu.render.Anim;
 import me.hennesg.cozywarpmenu.render.color.Colors;
 import me.hennesg.cozywarpmenu.render.gui.Pixel;
 import me.hennesg.cozywarpmenu.render.gui.Ui;
@@ -61,6 +62,9 @@ public class WarpMenuScreen extends CozyScreen {
     private static final long GRACE_NS = 450_000_000L;
     private static final long STILL_NS = 90_000_000L;
 
+    /** Hypixel's colour for Rift Time. */
+    private static final int RIFT_TIME = 0xFF55FF55;
+    private static final long LIST_OPEN_NS = 220_000_000L, LIST_CLOSE_NS = 120_000_000L;
     private static final float ROW_H = 10, POP_PAD = 3, POP_HEAD = 11, BAR_H = 11;
 
     private final String layoutId;
@@ -70,6 +74,9 @@ public class WarpMenuScreen extends CozyScreen {
     private String query = "";
     private int selected;
     private boolean warped;
+    private long warpedNs;
+    /** Porhtal eyes of this frame by island id (Rift menu only). */
+    private final java.util.Map<String, Warps.RiftEye> eyes = new java.util.HashMap<>();
     private boolean rightClick;
     private boolean enterPressed;
     private boolean typing;
@@ -87,6 +94,11 @@ public class WarpMenuScreen extends CozyScreen {
     /** Rectangle of the open list this frame: x, y, w, h; and whether it opens to the right of its island. */
     private float[] pop;
     private boolean popRight;
+    /** The list shown last frame, and the one that is folding away after the cursor left it. */
+    private Placed shownPl, closingPl;
+    private float[] closingPop;
+    private boolean closingRight;
+    private long closingNs;
 
     public WarpMenuScreen(String layoutId, AbstractContainerMenu menu) {
         this(layoutId, menu, null);
@@ -160,13 +172,28 @@ public class WarpMenuScreen extends CozyScreen {
 
         // ---- map ----
         Pixel.box(g, mapX - 2, mapY - 2, mapW + 4, mapH + 4, P, 1, th.backgroundDeep());
-        drawGridDots(g, layout, th);
+        Image background = mapPicture(layout);
+        if (background != null) {
+            Images.draw(g, background, mapX, mapY, mapW, mapH, 0f, Fit.STRETCH, 0xFFFFFFFF, false);
+        }
+        if (background == null || !background.isReady()) drawGridDots(g, layout, th);
+
+        eyes.clear();
+        if (Layouts.RIFT.equals(layoutId) && menu != null) {
+            for (Island island : layout.islands()) {
+                Warp first = island.warps().isEmpty() ? null : island.warps().getFirst();
+                Warps.RiftEye eye = first == null ? null : Warps.riftEye(menu, first.slot());
+                if (eye != null) eyes.put(island.id(), eye);
+            }
+        }
 
         List<Placed> placed = new ArrayList<>();
         for (Island island : layout.islands()) {
             List<Warp> warps = island.warps().stream().filter(Warps::visible).toList();
             if (warps.isEmpty()) continue;
-            boolean dimmed = !q.isEmpty() && hits.stream().noneMatch(h -> h.island() == island);
+            Warps.RiftEye eye = eyes.get(island.id());
+            boolean dimmed = (!q.isEmpty() && hits.stream().noneMatch(h -> h.island() == island))
+                    || (eye != null && eye.rogue());
             placed.add(place(island, warps, dimmed));
         }
 
@@ -176,8 +203,11 @@ public class WarpMenuScreen extends CozyScreen {
         // the open list is on top of everything: islands below it ignore the mouse
         boolean inPop = pop != null && hovered(pop[0], pop[1], pop[2], pop[3]);
 
-        for (Placed pl : placed) drawPicture(g, pl, th, layout.smooth());
-        for (Placed pl : placed) drawName(g, pl, th);
+        for (Placed pl : placed) {
+            if (marker(layout, pl.island())) drawMarker(g, pl, th);
+            else drawPicture(g, pl, th, layout.smooth());
+        }
+        for (Placed pl : placed) if (!marker(layout, pl.island())) drawName(g, pl, th);
         for (Placed pl : placed) {
             if (inPop) continue;
             if (pl.over()) {
@@ -187,7 +217,16 @@ public class WarpMenuScreen extends CozyScreen {
             }
             if (clicked(pl.x(), pl.y(), pl.w(), pl.h())) doWarp(pl.warps().getFirst());
         }
-        if (openPl != null) drawList(g, openPl, th, sel, hovered);
+        if (closingPl != null) {
+            float t = (System.nanoTime() - closingNs) / (float) LIST_CLOSE_NS;
+            if (t >= 1f || find(placed, closingPl.island().id()) == null) closingPl = null;
+            else drawList(g, closingPl, th, null, hovered, closingPop, closingRight, 1f - Anim.easeInQuad(Anim.clamp01(t)), false);
+        }
+        shownPl = openPl;
+        if (openPl != null) {
+            float t = Anim.clamp01((System.nanoTime() - openedNs) / (float) LIST_OPEN_NS);
+            drawList(g, openPl, th, sel, hovered, pop, popRight, Anim.easeOutBack(t), true);
+        }
 
         drawQuickBar(g, layout, th, hovered);
         if (!q.isEmpty()) {
@@ -281,6 +320,12 @@ public class WarpMenuScreen extends CozyScreen {
 
     private void setOpen(String id, long now) {
         if (Objects.equals(id, openId)) return;
+        if (openId != null && pop != null && shownPl != null) {       // let the old list fold away
+            closingPl = shownPl;
+            closingPop = pop.clone();
+            closingRight = popRight;
+            closingNs = now;
+        }
         openId = id;
         openedNs = now;
         if (id != null) UiSounds.hover();
@@ -317,7 +362,8 @@ public class WarpMenuScreen extends CozyScreen {
         popRight = p.x() + p.w() / 2f < mapX + mapW / 2f;
         float x = popRight ? p.x() + p.w() - 2 : p.x() - w + 2;
         x = Math.max(panelX + 6, Math.min(x, panelX + panelW - 6 - w));
-        float y = Math.max(panelY + 34, Math.min(p.y() + p.dy() - 2, panelY + panelH - 32 - h));
+        // anchored to the island's resting position: the list must not bob along with the picture
+        float y = Math.max(panelY + 34, Math.min(p.y() - 5, panelY + panelH - 12 - BAR_H - h));
         pop = new float[]{Math.round(x * 3f) / 3f, Math.round(y * 3f) / 3f, w, h};
         return p;
     }
@@ -362,6 +408,48 @@ public class WarpMenuScreen extends CozyScreen {
         return new Placed(island, warps, ix, iy, iw, ih, dy, lift, dim, over);
     }
 
+    /** On a map with a background picture, islands without their own picture are labels on that picture. */
+    private static boolean marker(WarpLayout layout, Island island) {
+        return layout.background() != null && island.texture() == null;
+    }
+
+    /**
+     * A place on the background picture: a label with the name and, in the Rift, the Rift Time the warp costs,
+     * centred on the spot it leads to.
+     */
+    private void drawMarker(GuiGraphicsExtractor g, Placed p, Theme th) {
+        Warps.RiftEye eye = eyes.get(p.island().id());
+        String name = p.island().displayName();
+        String cost = eye == null ? null : eye.rogue() ? tr("cozywarpmenu.screen.rogue")
+                : eye.cost() == null ? null : tr("cozywarpmenu.screen.cost", eye.cost());
+        float nameW = Text.width(name, 6f), costW = cost == null ? 0 : Text.width(cost, 4f);
+        float w = Math.max(nameW, costW) + 10, h = cost == null ? 12 : 18;
+        // labels stay put: text cannot glide, so any movement would look jerky.
+        // Hover shows through colour and frame only.
+        float x = p.x() + (p.w() - w) / 2f, y = p.y() + (p.h() - h) / 2f;
+
+        // the spot itself, under the label
+        float cx = p.x() + p.w() / 2f;
+        Pixel.rect(g, cx - P, y + h, P * 2, 3, Colors.lerp(th.line(), th.accent(), p.lift()));
+
+        int fill = Colors.withAlpha(th.backgroundDeep(), Anim.lerp(0.78f, 0.92f, p.lift()));
+        Pixel.framedBox(g, x, y, w, h, P, 2, fill, Colors.lerp(th.line(), th.accent(), p.lift()));
+        int fg = Colors.lerp(Colors.lerp(th.text(), th.accentLight(), p.lift()), th.textMuted(), p.dim());
+        Ui.text(g, name, x + (w - nameW) / 2f, y + 3, fg, 6f, true);
+        if (cost != null) {
+            int cc = eye.rogue() ? 0xFFE06C6C : Colors.lerp(RIFT_TIME, th.textMuted(), p.dim() * 0.5f);
+            Ui.text(g, cost, x + (w - costW) / 2f, y + 11.5f, cc, 4f, false);
+        }
+    }
+
+    private Image mapPicture(WarpLayout layout) {
+        if (layout.background() == null) return null;
+        Identifier id = Identifier.tryParse(layout.background());
+        if (id == null) return null;
+        Image img = Images.pack(id, FilterMode.LINEAR);
+        return img.isFailed() ? null : img;
+    }
+
     private void drawPicture(GuiGraphicsExtractor g, Placed p, Theme th, boolean smooth) {
         Image picture = picture(p.island(), smooth);
         float px = p.x(), py = p.y() + p.dy() - 6, pw = p.w(), ph = p.h() - 6;
@@ -391,6 +479,8 @@ public class WarpMenuScreen extends CozyScreen {
         float nw = Text.width(name, size) + (more == null ? 0 : moreW + 3);
         float nx = p.x() + (p.w() - nw) / 2f, ny = p.y() + p.h() - 6 - Math.round(p.lift() * 1.5f * 3f) / 3f;
         Ui.text(g, name, nx, ny, color, size, true);
+        Warps.RiftEye eye = eyes.get(p.island().id());
+        if (eye != null) drawEyeCost(g, p, th, eye, ny + 8);
         if (more != null) {
             float bx = nx + Text.width(name, size) + 3;
             Pixel.box(g, bx, ny - 0.5f, moreW, 7, P, 1, Colors.lerp(th.chip(), th.backgroundDeep(), p.dim() * 0.6f));
@@ -398,12 +488,39 @@ public class WarpMenuScreen extends CozyScreen {
         }
     }
 
-    /** The list of all warps of the open island. */
-    private void drawList(GuiGraphicsExtractor g, Placed p, Theme th, Hit sel, Warp[] hoveredOut) {
-        float t = Math.min(1f, (System.nanoTime() - openedNs) / 160_000_000f);
-        float ease = 1f + 2.2f * (float) Math.pow(t - 1, 3) + 1.2f * (float) Math.pow(t - 1, 2);  // easeOutBack
-        float x = pop[0], y = pop[1] + Math.round((1f - ease) * 4f * 3f) / 3f, w = pop[2], h = pop[3];
+    /** Rift: the time a warp costs, read from the Porhtal; a rogue eye says so instead. */
+    private void drawEyeCost(GuiGraphicsExtractor g, Placed p, Theme th, Warps.RiftEye eye, float y) {
+        String label = eye.rogue() ? tr("cozywarpmenu.screen.rogue")
+                : eye.cost() == null ? null : tr("cozywarpmenu.screen.cost", eye.cost());
+        if (label == null) return;
+        float w = Text.width(label, 4f) + 6, x = p.x() + (p.w() - w) / 2f;
+        int fg = eye.rogue() ? 0xFFE06C6C : RIFT_TIME;
+        Pixel.box(g, x, y, w, 7, P, 1, Colors.lerp(th.backgroundDeep(), th.chip(), 0.5f + p.lift() * 0.5f));
+        Ui.text(g, label, x + 3, y + 1.5f, fg, 4f, false);
+    }
 
+    /**
+     * The list of all warps of an island. It grows out of the island's side ({@code open} 0..1, may overshoot)
+     * and shrinks back into it when closing; only a fully drawn, open list takes clicks.
+     */
+    private void drawList(GuiGraphicsExtractor g, Placed p, Theme th, Hit sel, Warp[] hoveredOut,
+                          float[] rect, boolean right, float open, boolean interactive) {
+        float x = rect[0], y = rect[1], w = rect[2], h = rect[3];
+        float scale = Anim.lerp(0.55f, 1f, open);
+        float ox = right ? x : x + w, oy = Math.min(y + h, Math.max(y, p.y() + p.h() * 0.4f));
+        g.pose().pushMatrix();
+        try {
+            g.pose().translate(ox, oy);
+            g.pose().scale(scale, scale);
+            g.pose().translate(-ox, -oy);
+            drawListBody(g, p, th, sel, hoveredOut, x, y, w, h, interactive && open > 0.9f);
+        } finally {
+            g.pose().popMatrix();
+        }
+    }
+
+    private void drawListBody(GuiGraphicsExtractor g, Placed p, Theme th, Hit sel, Warp[] hoveredOut,
+                              float x, float y, float w, float h, boolean interactive) {
         Pixel.box(g, x + 2, y + 3, w, h, P, 1, Colors.withAlpha(0xFF000000, 0.3f));
         Pixel.framedBox(g, x, y, w, h, P, 2, th.card(), th.line());
         Ui.text(g, p.island().displayName(), x + POP_PAD + 3, y + POP_PAD + 2, th.textMuted(), 5f, false);
@@ -411,7 +528,7 @@ public class WarpMenuScreen extends CozyScreen {
         float ry = y + POP_PAD + POP_HEAD;
         for (Warp w0 : p.warps()) {
             String rid = "row#" + p.island().id() + "#" + w0.id();
-            boolean over = hoverSound(rid, hovered(x + 2, ry, w - 4, ROW_H));
+            boolean over = interactive && hoverSound(rid, hovered(x + 2, ry, w - 4, ROW_H));
             boolean selRow = sel != null && sel.warp() == w0;
             float hv = anim(rid + "#hover", over || selRow ? 1f : 0f, 20f);
             boolean locked = CozyConfig.get().greyLockedWarps && Warps.locked(w0);
@@ -590,12 +707,15 @@ public class WarpMenuScreen extends CozyScreen {
     }
 
     private void doWarp(Warp warp) {
+        // a slot warp the server refused (an eye still rogue) leaves the menu open: allow another try
+        if (warped && warp.command() == null && System.nanoTime() - warpedNs > 1_500_000_000L) warped = false;
         if (warped) return;
         if (!Warps.warp(warp, menu)) {
             UiSounds.remove();
             return;
         }
         warped = true;
+        warpedNs = System.nanoTime();
         UiSounds.confirm();
         CozyConfig c = CozyConfig.get();
         c.recentWarps.remove(warp.id());

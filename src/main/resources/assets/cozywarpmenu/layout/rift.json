@@ -1,15 +1,16 @@
 {
-  "columns": 36,
-  "rows": 20,
+  "columns": 100,
+  "rows": 61,
+  "smooth": true,
+  "background": "cozywarpmenu:textures/map/rift.png",
   "islands": [
     {
       "id": "wizard_tower",
       "name": "Wizard Tower",
-      "x": 2,
-      "y": 2,
-      "w": 7,
-      "h": 6,
-      "texture": "cozywarpmenu:textures/island/rift_wizard_tower.png",
+      "x": 46,
+      "y": 13,
+      "w": 14,
+      "h": 4,
       "icon": "minecraft:purple_stained_glass",
       "warps": [
         {
@@ -22,11 +23,10 @@
     {
       "id": "lagoon",
       "name": "Lagoon Hut",
-      "x": 2,
-      "y": 11,
-      "w": 7,
-      "h": 6,
-      "texture": "cozywarpmenu:textures/island/rift_lagoon.png",
+      "x": 71,
+      "y": 30,
+      "w": 14,
+      "h": 4,
       "icon": "minecraft:lily_pad",
       "warps": [
         {
@@ -39,11 +39,10 @@
     {
       "id": "dreadfarm",
       "name": "Dreadfarm",
-      "x": 11,
-      "y": 1,
-      "w": 7,
-      "h": 6,
-      "texture": "cozywarpmenu:textures/island/rift_dreadfarm.png",
+      "x": 39,
+      "y": 37,
+      "w": 14,
+      "h": 4,
       "icon": "minecraft:wither_rose",
       "warps": [
         {
@@ -56,11 +55,10 @@
     {
       "id": "plaza",
       "name": "Village Plaza",
-      "x": 12,
-      "y": 8,
-      "w": 8,
-      "h": 6,
-      "texture": "cozywarpmenu:textures/island/rift_plaza.png",
+      "x": 24,
+      "y": 29,
+      "w": 14,
+      "h": 4,
       "icon": "minecraft:emerald",
       "warps": [
         {
@@ -73,11 +71,10 @@
     {
       "id": "colosseum",
       "name": "Colosseum",
-      "x": 11,
-      "y": 14,
-      "w": 7,
-      "h": 5,
-      "texture": "cozywarpmenu:textures/island/rift_colosseum.png",
+      "x": 56,
+      "y": 33,
+      "w": 14,
+      "h": 4,
       "icon": "minecraft:iron_sword",
       "warps": [
         {
@@ -90,11 +87,10 @@
     {
       "id": "chateau",
       "name": "Stillgore Château",
-      "x": 21,
-      "y": 2,
-      "w": 7,
-      "h": 6,
-      "texture": "cozywarpmenu:textures/island/rift_chateau.png",
+      "x": 5,
+      "y": 7,
+      "w": 14,
+      "h": 4,
       "icon": "minecraft:redstone",
       "warps": [
         {
@@ -107,11 +103,10 @@
     {
       "id": "mountaintop",
       "name": "Mountaintop",
-      "x": 28,
-      "y": 8,
-      "w": 7,
-      "h": 7,
-      "texture": "cozywarpmenu:textures/island/rift_mountaintop.png",
+      "x": 33,
+      "y": 7,
+      "w": 14,
+      "h": 4,
       "icon": "minecraft:snow_block",
       "warps": [
         {

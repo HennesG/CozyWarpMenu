@@ -33,5 +33,7 @@
   "cozywarpmenu.theme.wald": "Wald",
   "cozywarpmenu.theme.kirsche": "Kirsche",
   "cozywarpmenu.screen.favorites": "Favoriten",
-  "cozywarpmenu.screen.recent": "Zuletzt"
+  "cozywarpmenu.screen.recent": "Zuletzt",
+  "cozywarpmenu.screen.cost": "%s Rift-Zeit",
+  "cozywarpmenu.screen.rogue": "Auge noch nicht beruhigt"
 }

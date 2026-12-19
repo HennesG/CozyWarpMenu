@@ -45,13 +45,13 @@ public final class Layouts {
         Optional<Resource> res = Minecraft.getInstance().getResourceManager().getResource(file);
         if (res.isEmpty()) {
             LOGGER.error("Layout {} not found", file);
-            return new WarpLayout(id, 1, 1, false, List.of());
+            return new WarpLayout(id, 1, 1, false, null, List.of());
         }
         try (Reader reader = res.get().openAsReader()) {
             return parse(id, JsonParser.parseReader(reader).getAsJsonObject());
         } catch (Exception e) {
             LOGGER.error("Layout {} could not be read", file, e);
-            return new WarpLayout(id, 1, 1, false, List.of());
+            return new WarpLayout(id, 1, 1, false, null, List.of());
         }
     }
 
@@ -82,7 +82,8 @@ public final class Layouts {
         }
         return new WarpLayout(id, Math.max(1, (int) number(root, "columns", 32)),
                 Math.max(1, (int) number(root, "rows", 18)),
-                root.has("smooth") && root.get("smooth").getAsBoolean(), List.copyOf(islands));
+                root.has("smooth") && root.get("smooth").getAsBoolean(), string(root, "background", null),
+                List.copyOf(islands));
     }
 
     private static JsonArray array(JsonObject o, String key) {

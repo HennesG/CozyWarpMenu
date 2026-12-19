@@ -10,8 +10,10 @@ import java.util.List;
  * @param columns width of the grid the islands are placed on
  * @param rows    height of the grid
  * @param smooth  draw pictures with smooth scaling (renders) instead of sharp pixels (pixel art)
+ * @param background picture of the whole map drawn under the islands, e.g. a render of the Rift; may be null.
+ *                With a background, islands without their own picture are drawn as labelled markers.
  */
-public record WarpLayout(String id, int columns, int rows, boolean smooth, List<Island> islands) {
+public record WarpLayout(String id, int columns, int rows, boolean smooth, String background, List<Island> islands) {
 
     /**
      * An island on the grid.

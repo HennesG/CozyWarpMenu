@@ -9,7 +9,7 @@ Click a warp and you are on your way.
 
 - Island map with springy hover animations and soft UI sounds
 - Search: just start typing, press **Enter** to take the first hit
-- Rift layout (clicks the matching item in the Porhtal menu)
+- Rift map on a render of the whole Rift; clicks the matching eye in the Porhtal menu and shows each warp's Rift Time cost
 - Remembers warps Hypixel refused as "not unlocked" and greys them out
 - Jerry's Workshop only appears in season (Late Winter / December)
 - Five dark themes, English and German

@@ -10,9 +10,14 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemLore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -85,16 +90,51 @@ public final class Warps {
         return false;
     }
 
-    /** First slot of the container (not the player inventory) whose item name contains {@code text}. */
+    /**
+     * First slot of the container (not the player inventory) whose item name or lore contains {@code text}.
+     * The Rift's Porhtal names its items after the eyes ("The Intruder") and gives the place only in the lore
+     * ("Location: Wizard Tower"), so the lore has to be searched too.
+     */
     public static int findSlot(AbstractContainerMenu menu, String text) {
         String needle = normalize(text);
         int containerSlots = menu.slots.size() - 36;               // the last 36 slots are the player inventory
         for (int i = 0; i < Math.max(0, containerSlots); i++) {
             Slot slot = menu.slots.get(i);
             if (!slot.hasItem()) continue;
-            if (normalize(slot.getItem().getHoverName().getString()).contains(needle)) return i;
+            for (String line : itemText(slot.getItem())) {
+                if (line.contains(needle)) return i;
+            }
         }
         return -1;
+    }
+
+    /** What the Porhtal tells about one eye: the time a warp costs and whether the eye still has to be calmed. */
+    public record RiftEye(String cost, boolean rogue) {}
+
+    /** Reads cost and state of the eye for {@code text} from the open Porhtal menu, or null if not found. */
+    public static RiftEye riftEye(AbstractContainerMenu menu, String text) {
+        if (menu == null || text == null) return null;
+        int index = findSlot(menu, text);
+        if (index < 0) return null;
+        String cost = null;
+        boolean rogue = false;
+        for (String line : itemText(menu.slots.get(index).getItem())) {
+            int at = line.indexOf("use cost:");
+            if (at >= 0) {
+                cost = line.substring(at + "use cost:".length()).replace("rift time", "").replace("\u0444", "").trim();
+            }
+            if (line.contains("rogue") || line.contains("calm this eye first")) rogue = true;
+        }
+        return new RiftEye(cost, rogue);
+    }
+
+    /** Item name and lore lines, without colours, lower case. */
+    private static List<String> itemText(ItemStack stack) {
+        List<String> lines = new ArrayList<>();
+        lines.add(normalize(stack.getHoverName().getString()));
+        ItemLore lore = stack.get(DataComponents.LORE);
+        if (lore != null) for (Component line : lore.lines()) lines.add(normalize(line.getString()));
+        return lines;
     }
 
     /** Key press outside of a menu: open Hypixel's Fast Travel menu, which we then replace. */
