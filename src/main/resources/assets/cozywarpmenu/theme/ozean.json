@@ -1,0 +1,24 @@
+{
+  "name": "Ozean",
+  "description": "Kühl · türkis",
+  "light": false,
+  "colors": {
+    "background": "#0B2230",
+    "background_deep": "#071A26",
+    "panel": "#0E2A3A",
+    "sidebar": "#0A2230",
+    "card": "#123447",
+    "hover": "#173D53",
+    "line": "#2A5F7A",
+    "highlight": "#1C4A61",
+    "field": "#0A2230",
+    "chip": "#154058",
+    "text": "#E6F6FF",
+    "text_secondary": "#8FB8CC",
+    "accent": "#2EC4D6",
+    "on_accent": "#05222C",
+    "success": "#5EE0A8",
+    "success_background": "#103A30",
+    "shadow": "#0000008C"
+  }
+}

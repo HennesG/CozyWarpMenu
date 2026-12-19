@@ -1,0 +1,24 @@
+{
+  "name": "Nacht",
+  "description": "Standard · dunkel lila",
+  "light": false,
+  "colors": {
+    "background": "#13112A",
+    "background_deep": "#0C0B18",
+    "panel": "#17142A",
+    "sidebar": "#110F20",
+    "card": "#1D1934",
+    "hover": "#241F42",
+    "line": "#3B3368",
+    "highlight": "#2C2650",
+    "field": "#110F20",
+    "chip": "#211C3B",
+    "text": "#EFEAFF",
+    "text_secondary": "#A69FC9",
+    "accent": "#7C5CFF",
+    "on_accent": "#FFFFFF",
+    "success": "#5EE08A",
+    "success_background": "#183326",
+    "shadow": "#0000008C"
+  }
+}

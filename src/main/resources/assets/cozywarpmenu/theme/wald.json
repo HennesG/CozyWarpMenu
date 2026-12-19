@@ -1,0 +1,24 @@
+{
+  "name": "Wald",
+  "description": "Ruhig · moosgrün",
+  "light": false,
+  "colors": {
+    "background": "#142417",
+    "background_deep": "#0E1A10",
+    "panel": "#17291B",
+    "sidebar": "#112014",
+    "card": "#1D3322",
+    "hover": "#233C28",
+    "line": "#3D6A44",
+    "highlight": "#2A4A30",
+    "field": "#112014",
+    "chip": "#213A26",
+    "text": "#EAF7E6",
+    "text_secondary": "#9FC4A0",
+    "accent": "#5CCF6B",
+    "on_accent": "#0E1A10",
+    "success": "#FFD75E",
+    "success_background": "#3A3412",
+    "shadow": "#0000008C"
+  }
+}

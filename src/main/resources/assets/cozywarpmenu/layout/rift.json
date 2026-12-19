@@ -1,0 +1,125 @@
+{
+  "columns": 36,
+  "rows": 20,
+  "islands": [
+    {
+      "id": "wizard_tower",
+      "name": "Wizard Tower",
+      "x": 2,
+      "y": 2,
+      "w": 7,
+      "h": 6,
+      "texture": "cozywarpmenu:textures/island/rift_wizard_tower.png",
+      "icon": "minecraft:purple_stained_glass",
+      "warps": [
+        {
+          "id": "rift_wizard_tower",
+          "name": "Wizard Tower",
+          "slot": "Wizard Tower"
+        }
+      ]
+    },
+    {
+      "id": "lagoon",
+      "name": "Lagoon Hut",
+      "x": 2,
+      "y": 11,
+      "w": 7,
+      "h": 6,
+      "texture": "cozywarpmenu:textures/island/rift_lagoon.png",
+      "icon": "minecraft:lily_pad",
+      "warps": [
+        {
+          "id": "rift_lagoon",
+          "name": "Lagoon Hut",
+          "slot": "Lagoon Hut"
+        }
+      ]
+    },
+    {
+      "id": "dreadfarm",
+      "name": "Dreadfarm",
+      "x": 11,
+      "y": 1,
+      "w": 7,
+      "h": 6,
+      "texture": "cozywarpmenu:textures/island/rift_dreadfarm.png",
+      "icon": "minecraft:wither_rose",
+      "warps": [
+        {
+          "id": "rift_dreadfarm",
+          "name": "Dreadfarm",
+          "slot": "Dreadfarm"
+        }
+      ]
+    },
+    {
+      "id": "plaza",
+      "name": "Village Plaza",
+      "x": 12,
+      "y": 8,
+      "w": 8,
+      "h": 6,
+      "texture": "cozywarpmenu:textures/island/rift_plaza.png",
+      "icon": "minecraft:emerald",
+      "warps": [
+        {
+          "id": "rift_plaza",
+          "name": "Village Plaza",
+          "slot": "Plaza"
+        }
+      ]
+    },
+    {
+      "id": "colosseum",
+      "name": "Colosseum",
+      "x": 11,
+      "y": 14,
+      "w": 7,
+      "h": 5,
+      "texture": "cozywarpmenu:textures/island/rift_colosseum.png",
+      "icon": "minecraft:iron_sword",
+      "warps": [
+        {
+          "id": "rift_colosseum",
+          "name": "Colosseum",
+          "slot": "Colosseum"
+        }
+      ]
+    },
+    {
+      "id": "chateau",
+      "name": "Stillgore Château",
+      "x": 21,
+      "y": 2,
+      "w": 7,
+      "h": 6,
+      "texture": "cozywarpmenu:textures/island/rift_chateau.png",
+      "icon": "minecraft:redstone",
+      "warps": [
+        {
+          "id": "rift_chateau",
+          "name": "Stillgore Château",
+          "slot": "Stillgore"
+        }
+      ]
+    },
+    {
+      "id": "mountaintop",
+      "name": "Mountaintop",
+      "x": 28,
+      "y": 8,
+      "w": 7,
+      "h": 7,
+      "texture": "cozywarpmenu:textures/island/rift_mountaintop.png",
+      "icon": "minecraft:snow_block",
+      "warps": [
+        {
+          "id": "rift_mountaintop",
+          "name": "Mountaintop",
+          "slot": "Mountaintop"
+        }
+      ]
+    }
+  ]
+}

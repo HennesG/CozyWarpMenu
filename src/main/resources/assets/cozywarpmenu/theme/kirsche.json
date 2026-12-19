@@ -1,0 +1,24 @@
+{
+  "name": "Kirsche",
+  "description": "dunkles Pflaume · Kirschblüten-Rosa",
+  "light": false,
+  "colors": {
+    "background": "#1A1018",
+    "background_deep": "#110A10",
+    "panel": "#1E1220",
+    "sidebar": "#160D17",
+    "card": "#261729",
+    "hover": "#311D34",
+    "line": "#5A3553",
+    "highlight": "#3A2238",
+    "field": "#160D17",
+    "chip": "#2B192C",
+    "text": "#FFEAF3",
+    "text_secondary": "#C9A0B8",
+    "accent": "#FF7EB6",
+    "on_accent": "#2A0F1E",
+    "success": "#7EE0A0",
+    "success_background": "#1A3324",
+    "shadow": "#0000008C"
+  }
+}

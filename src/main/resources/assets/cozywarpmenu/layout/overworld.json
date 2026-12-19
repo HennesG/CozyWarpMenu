@@ -1,0 +1,622 @@
+{
+  "columns": 48,
+  "rows": 21,
+  "smooth": true,
+  "islands": [
+    {
+      "id": "jerry",
+      "name": "Jerry's Workshop",
+      "x": 1,
+      "y": 0,
+      "w": 5,
+      "h": 4,
+      "texture": "cozywarpmenu:textures/island/jerry.png",
+      "icon": "minecraft:snowball",
+      "warps": [
+        {
+          "id": "winter",
+          "name": "Jerry's Workshop",
+          "command": "winter",
+          "aliases": [
+            "jerry",
+            "workshop"
+          ],
+          "tags": [
+            "jerry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "galatea",
+      "name": "Galatea",
+      "x": 0,
+      "y": 5,
+      "w": 7,
+      "h": 5,
+      "texture": "cozywarpmenu:textures/island/galatea.png",
+      "icon": "minecraft:mangrove_propagule",
+      "warps": [
+        {
+          "id": "galatea",
+          "name": "Moonglade Marsh",
+          "command": "galatea",
+          "aliases": [
+            "moonglade",
+            "marsh"
+          ]
+        },
+        {
+          "id": "murkwater",
+          "name": "Murkwater Loch",
+          "command": "murkwater",
+          "aliases": [
+            "murk",
+            "loch",
+            "murkwater_loch"
+          ]
+        },
+        {
+          "id": "restless",
+          "name": "Restless Cave",
+          "command": "restless",
+          "aliases": [
+            "restless_cave"
+          ]
+        },
+        {
+          "id": "torrhus",
+          "name": "Torrhus Canyon",
+          "command": "torrhus",
+          "aliases": [
+            "canyon",
+            "torrhus_canyon"
+          ]
+        },
+        {
+          "id": "springs",
+          "name": "Torrhus Springs",
+          "command": "springs",
+          "aliases": [
+            "torrhus_springs"
+          ]
+        },
+        {
+          "id": "safari",
+          "name": "Critter Safari",
+          "command": "safari",
+          "aliases": [
+            "safari_zone"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "name": "The End",
+      "x": 7,
+      "y": 2,
+      "w": 8,
+      "h": 7,
+      "texture": "cozywarpmenu:textures/island/end.png",
+      "icon": "minecraft:ender_eye",
+      "warps": [
+        {
+          "id": "end",
+          "name": "Spawn",
+          "command": "end"
+        },
+        {
+          "id": "drag",
+          "name": "Dragon's Nest",
+          "command": "drag",
+          "aliases": [
+            "dragons"
+          ]
+        },
+        {
+          "id": "void",
+          "name": "Void Sepulture",
+          "command": "void",
+          "aliases": [
+            "sepulture"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "park",
+      "name": "The Park",
+      "x": 7,
+      "y": 9,
+      "w": 6,
+      "h": 6,
+      "texture": "cozywarpmenu:textures/island/park.png",
+      "icon": "minecraft:birch_sapling",
+      "warps": [
+        {
+          "id": "park",
+          "name": "Birch Park",
+          "command": "park",
+          "aliases": [
+            "trees"
+          ]
+        },
+        {
+          "id": "howl",
+          "name": "Howling Cave",
+          "command": "howl",
+          "aliases": [
+            "howling_cave",
+            "wolf_cave"
+          ]
+        },
+        {
+          "id": "jungle",
+          "name": "Jungle Island",
+          "command": "jungle"
+        },
+        {
+          "id": "soul",
+          "name": "Soul Cave",
+          "command": "soul",
+          "aliases": [
+            "soul_cave"
+          ]
+        },
+        {
+          "id": "spirit",
+          "name": "Spirit Cave",
+          "command": "spirit",
+          "aliases": [
+            "spirit_cave"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mines",
+      "name": "Mines",
+      "x": 16,
+      "y": 4,
+      "w": 5,
+      "h": 7,
+      "texture": "cozywarpmenu:textures/island/deep.png",
+      "icon": "minecraft:diamond_pickaxe",
+      "warps": [
+        {
+          "id": "deep",
+          "name": "Deep Caverns",
+          "command": "deep"
+        },
+        {
+          "id": "mines",
+          "name": "Dwarven Mines",
+          "command": "mines",
+          "aliases": [
+            "dwarves",
+            "dmines",
+            "deeper"
+          ]
+        },
+        {
+          "id": "forge",
+          "name": "The Forge",
+          "command": "forge"
+        },
+        {
+          "id": "basecamp",
+          "name": "Dwarven Base Camp",
+          "command": "basecamp",
+          "aliases": [
+            "base",
+            "camp",
+            "glacite",
+            "tunnel",
+            "tunnels",
+            "gt"
+          ]
+        },
+        {
+          "id": "crystals",
+          "name": "Crystal Hollows",
+          "command": "crystals",
+          "aliases": [
+            "hollows",
+            "ch"
+          ]
+        },
+        {
+          "id": "nucleus",
+          "name": "Crystal Nucleus",
+          "command": "nucleus",
+          "aliases": [
+            "cn",
+            "nuc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crimson",
+      "name": "Crimson Isle",
+      "x": 21,
+      "y": 0,
+      "w": 15,
+      "h": 10,
+      "texture": "cozywarpmenu:textures/island/crimson.png",
+      "icon": "minecraft:crimson_fungus",
+      "warps": [
+        {
+          "id": "isle",
+          "name": "Spawn",
+          "command": "isle",
+          "aliases": [
+            "crimson",
+            "nether",
+            "ci"
+          ]
+        },
+        {
+          "id": "kuudra",
+          "name": "Forgotten Skull",
+          "command": "kuudra",
+          "aliases": [
+            "skull"
+          ]
+        },
+        {
+          "id": "smold",
+          "name": "Smoldering Tomb",
+          "command": "smold",
+          "aliases": [
+            "smoldering",
+            "smoldering_tomb"
+          ]
+        },
+        {
+          "id": "scarleton",
+          "name": "Scarleton",
+          "command": "scarleton",
+          "tags": [
+            "bingo"
+          ]
+        },
+        {
+          "id": "dragontail",
+          "name": "Dragontail",
+          "command": "dragontail",
+          "tags": [
+            "bingo"
+          ]
+        },
+        {
+          "id": "wasteland",
+          "name": "The Wasteland",
+          "command": "wasteland",
+          "tags": [
+            "bingo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spider",
+      "name": "Spider's Den",
+      "x": 32,
+      "y": 9,
+      "w": 6,
+      "h": 5,
+      "texture": "cozywarpmenu:textures/island/spider.png",
+      "icon": "minecraft:cobweb",
+      "warps": [
+        {
+          "id": "spider",
+          "name": "Spawn",
+          "command": "spider",
+          "aliases": [
+            "spiders"
+          ]
+        },
+        {
+          "id": "top",
+          "name": "Spider Mound",
+          "command": "top",
+          "aliases": [
+            "nest",
+            "mound"
+          ]
+        },
+        {
+          "id": "arachne",
+          "name": "Arachne's Sanctuary",
+          "command": "arachne",
+          "aliases": [
+            "sanctuary"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hub",
+      "name": "Hub",
+      "x": 13,
+      "y": 11,
+      "w": 12,
+      "h": 8,
+      "texture": "cozywarpmenu:textures/island/hub.png",
+      "icon": "minecraft:bell",
+      "warps": [
+        {
+          "id": "hub",
+          "name": "Village",
+          "command": "hub",
+          "aliases": [
+            "village"
+          ]
+        },
+        {
+          "id": "museum",
+          "name": "Museum",
+          "command": "museum"
+        },
+        {
+          "id": "wizard",
+          "name": "Wizard Tower",
+          "command": "wizard",
+          "aliases": [
+            "wiz",
+            "tower",
+            "wizard_tower"
+          ]
+        },
+        {
+          "id": "castle",
+          "name": "Ruins",
+          "command": "castle",
+          "aliases": [
+            "ruins"
+          ]
+        },
+        {
+          "id": "crypts",
+          "name": "Hub Crypts",
+          "command": "crypts",
+          "aliases": [
+            "crypt"
+          ]
+        },
+        {
+          "id": "da",
+          "name": "Sirius' Shack",
+          "command": "da",
+          "aliases": [
+            "dark",
+            "auction"
+          ]
+        },
+        {
+          "id": "elizabeth",
+          "name": "Elizabeth",
+          "command": "elizabeth"
+        },
+        {
+          "id": "stonks",
+          "name": "Trade Center",
+          "command": "stonks",
+          "aliases": [
+            "trade"
+          ]
+        },
+        {
+          "id": "taylor",
+          "name": "Taylor's Shop",
+          "command": "taylor"
+        },
+        {
+          "id": "carnival",
+          "name": "Carnival",
+          "command": "carnival",
+          "tags": [
+            "event"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "golemforge",
+      "name": "Golemforge",
+      "x": 25,
+      "y": 11,
+      "w": 6,
+      "h": 4,
+      "texture": "cozywarpmenu:textures/island/golemforge.png",
+      "icon": "minecraft:gold_ingot",
+      "warps": [
+        {
+          "id": "golemforge",
+          "name": "Golemforge",
+          "command": "golemforge",
+          "aliases": [
+            "golem",
+            "gold"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "barn",
+      "name": "The Barn",
+      "x": 27,
+      "y": 16,
+      "w": 5,
+      "h": 5,
+      "texture": "cozywarpmenu:textures/island/barn.png",
+      "icon": "minecraft:wheat",
+      "warps": [
+        {
+          "id": "barn",
+          "name": "The Barn",
+          "command": "barn",
+          "aliases": [
+            "farming"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "desert",
+      "name": "Mushroom Desert",
+      "x": 32,
+      "y": 14,
+      "w": 7,
+      "h": 6,
+      "texture": "cozywarpmenu:textures/island/desert.png",
+      "icon": "minecraft:red_mushroom",
+      "warps": [
+        {
+          "id": "desert",
+          "name": "Spawn",
+          "command": "desert"
+        },
+        {
+          "id": "trapper",
+          "name": "Trapper's Den",
+          "command": "trapper",
+          "aliases": [
+            "trap"
+          ]
+        },
+        {
+          "id": "glowing",
+          "name": "Glowing Mushroom Cave",
+          "command": "glowing",
+          "aliases": [
+            "moby"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dungeon_hub",
+      "name": "Dungeon Hub",
+      "x": 41,
+      "y": 1,
+      "w": 6,
+      "h": 4,
+      "texture": "cozywarpmenu:textures/island/dungeon_hub.png",
+      "icon": "minecraft:wither_skeleton_skull",
+      "warps": [
+        {
+          "id": "dungeon_hub",
+          "name": "Dungeon Hub",
+          "command": "dungeon_hub",
+          "aliases": [
+            "dungeons",
+            "dhub",
+            "dh"
+          ]
+        }
+      ],
+      "frame": true
+    },
+    {
+      "id": "rift",
+      "name": "The Rift",
+      "x": 41,
+      "y": 6,
+      "w": 6,
+      "h": 4,
+      "texture": "cozywarpmenu:textures/island/rift.png",
+      "icon": "minecraft:ender_pearl",
+      "warps": [
+        {
+          "id": "rift",
+          "name": "The Rift",
+          "command": "rift",
+          "aliases": [
+            "the_rift"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bayou",
+      "name": "Backwater Bayou",
+      "x": 40,
+      "y": 11,
+      "w": 4,
+      "h": 4,
+      "texture": "cozywarpmenu:textures/island/bayou.png",
+      "icon": "minecraft:fishing_rod",
+      "warps": [
+        {
+          "id": "bayou",
+          "name": "Backwater Bayou",
+          "command": "bayou",
+          "aliases": [
+            "backwater"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lotus",
+      "name": "Lotus Atoll",
+      "x": 44,
+      "y": 11,
+      "w": 4,
+      "h": 5,
+      "texture": "cozywarpmenu:textures/island/lotus.png",
+      "icon": "minecraft:lily_pad",
+      "warps": [
+        {
+          "id": "lotus",
+          "name": "Lotus Atoll",
+          "command": "lotus",
+          "aliases": [
+            "atoll"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "home",
+      "name": "Private Island",
+      "x": 1,
+      "y": 14,
+      "w": 5,
+      "h": 5,
+      "texture": "cozywarpmenu:textures/island/home.png",
+      "icon": "minecraft:oak_sapling",
+      "warps": [
+        {
+          "id": "home",
+          "name": "Private Island",
+          "command": "home",
+          "aliases": [
+            "island",
+            "is"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "garden",
+      "name": "The Garden",
+      "x": 6,
+      "y": 15,
+      "w": 6,
+      "h": 5,
+      "texture": "cozywarpmenu:textures/island/garden.png",
+      "icon": "minecraft:sunflower",
+      "warps": [
+        {
+          "id": "garden",
+          "name": "The Garden",
+          "command": "garden"
+        }
+      ]
+    }
+  ]
+}

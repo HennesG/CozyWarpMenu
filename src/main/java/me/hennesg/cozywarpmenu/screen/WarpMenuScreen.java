@@ -1,0 +1,680 @@
+package me.hennesg.cozywarpmenu.screen;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import me.hennesg.cozywarpmenu.config.CozyConfig;
+import me.hennesg.cozywarpmenu.layout.Layouts;
+import me.hennesg.cozywarpmenu.layout.WarpLayout;
+import me.hennesg.cozywarpmenu.layout.WarpLayout.Island;
+import me.hennesg.cozywarpmenu.layout.WarpLayout.Warp;
+import me.hennesg.cozywarpmenu.render.color.Colors;
+import me.hennesg.cozywarpmenu.render.gui.Pixel;
+import me.hennesg.cozywarpmenu.render.gui.Ui;
+import me.hennesg.cozywarpmenu.render.image.Fit;
+import me.hennesg.cozywarpmenu.render.image.Image;
+import me.hennesg.cozywarpmenu.render.image.Images;
+import me.hennesg.cozywarpmenu.render.text.Text;
+import me.hennesg.cozywarpmenu.ui.base.CozyScreen;
+import me.hennesg.cozywarpmenu.ui.sound.UiSounds;
+import me.hennesg.cozywarpmenu.ui.theme.Theme;
+import me.hennesg.cozywarpmenu.ui.theme.ThemeManager;
+import me.hennesg.cozywarpmenu.warp.MenuReplacer;
+import me.hennesg.cozywarpmenu.warp.Warps;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+
+/**
+ * The warp map. A click on an island warps to its first warp. Islands with more warps open a list of all of
+ * them, but only once the cursor slows down on the island ({@link #updateIntent}), so passing over an island
+ * on the way to another one opens nothing. Typing anywhere searches; arrow keys and Enter pick a result.
+ * Right-click pins a warp to the quick bar.
+ * Opened in place of Hypixel's Fast Travel / Porhtal menu ({@code menu} is then that menu), or without a menu
+ * in debug mode.
+ */
+public class WarpMenuScreen extends CozyScreen {
+
+    private static final String SEARCH = "search";
+    private static final int LOCK_GREY = 0xFF6B6B78;
+    private static final int MAX_RESULTS = 7;
+    private static final int MAX_RECENT = 3;
+
+    // hover intent, tuned in the design prototype (0.3 px/ms on a 1344 px wide map)
+    private static final float INTENT_SPEED_PER_MAP_WIDTH = 0.3f * 1000f / 1344f;
+    private static final long INTENT_DWELL_NS = 70_000_000L;
+    private static final long INTENT_MAX_WAIT_NS = 500_000_000L;
+    private static final long GRACE_NS = 450_000_000L;
+    private static final long STILL_NS = 90_000_000L;
+
+    private static final float ROW_H = 10, POP_PAD = 3, POP_HEAD = 11, BAR_H = 11;
+
+    private final String layoutId;
+    private final AbstractContainerMenu menu;
+    /** Hypixel's own screen, shown again by the "Hypixel menu" button. */
+    private final Screen original;
+    private String query = "";
+    private int selected;
+    private boolean warped;
+    private boolean rightClick;
+
+    // layout, recomputed every frame
+    private float panelX, panelY, panelW, panelH;
+    private float mapX, mapY, mapW, mapH, cell;
+
+    // hover intent
+    private long lastFrameNs, lastMoveNs, hoverSinceNs, graceUntilNs, openedNs;
+    private float lastMx = Float.NaN, lastMy, speed;
+    private String hoverId, openId;
+    private boolean grace;
+    private float exitX, exitY;
+    /** Rectangle of the open list this frame: x, y, w, h; and whether it opens to the right of its island. */
+    private float[] pop;
+    private boolean popRight;
+
+    public WarpMenuScreen(String layoutId, AbstractContainerMenu menu) {
+        this(layoutId, menu, null);
+    }
+
+    public WarpMenuScreen(String layoutId, AbstractContainerMenu menu, Screen original) {
+        super(Component.translatable("cozywarpmenu.screen.title"));
+        this.layoutId = layoutId;
+        this.menu = menu;
+        this.original = original;
+    }
+
+    private void layout(WarpLayout layout) {
+        panelH = Math.round(vh * 0.9f);
+        panelW = Math.round(Math.min(vw * 0.94f, panelH * 1.8f));
+        panelX = Math.round((vw - panelW) / 2f);
+        panelY = Math.round((vh - panelH) / 2f);
+
+        float headerH = 34, footerH = 14 + BAR_H + 4, pad = 10;
+        float areaX = panelX + pad, areaY = panelY + headerH, areaW = panelW - pad * 2, areaH = panelH - headerH - footerH - 4;
+        cell = (float) Math.floor(Math.min(areaW / layout.columns(), areaH / layout.rows()) * 3f) / 3f;
+        mapW = cell * layout.columns();
+        mapH = cell * layout.rows();
+        mapX = Math.round((areaX + (areaW - mapW) / 2f) * 3f) / 3f;
+        mapY = Math.round((areaY + (areaH - mapH) / 2f) * 3f) / 3f;
+    }
+
+    @Override
+    protected void drawUi(GuiGraphicsExtractor g, float partialTick) {
+        WarpLayout layout = Layouts.get(layoutId);
+        backdrop(g);
+        layout(layout);
+        popIn(g, panelX, panelY, panelW, panelH, () -> drawPanel(g, layout));
+        rightClick = false;
+    }
+
+    // ======================= panel =======================
+
+    private void drawPanel(GuiGraphicsExtractor g, WarpLayout layout) {
+        Theme th = ThemeManager.current();
+        style().panel(g, panelX, panelY, panelW, panelH);
+
+        // ---- header: brand, search, buttons ----
+        float hy = panelY + 9;
+        drawBrand(g, panelX + 11, hy, 120, tr(Layouts.RIFT.equals(layoutId)
+                ? "cozywarpmenu.screen.subtitle.rift" : "cozywarpmenu.screen.subtitle"));
+
+        float escW = 19, chipH = 11, chipY = hy + 3;
+        float x = panelX + panelW - 11 - escW;
+        if (chipButton(g, "esc", "ESC", x, chipY, escW, chipH)) onClose();
+
+        String settings = tr("cozywarpmenu.screen.settings");
+        float setW = Text.width(settings, 5f) + 12;
+        x -= setW + 4;
+        if (chipButton(g, "settings", settings, x, chipY, setW, chipH)) {
+            Minecraft.getInstance().setScreenAndShow(new SettingsScreen(this));
+            return;
+        }
+
+        if (original != null) {
+            String hypixel = tr("cozywarpmenu.screen.hypixel");
+            float hw = Text.width(hypixel, 5f) + 12;
+            x -= hw + 4;
+            if (chipButton(g, "hypixel", hypixel, x, chipY, hw, chipH)) {
+                MenuReplacer.allowOnce(original);
+                Minecraft.getInstance().setScreenAndShow(original);
+                return;
+            }
+        }
+
+        float searchW = Math.min(140, x - 8 - (panelX + 150)), searchH = 16;
+        float sx = x - 8 - searchW, sy = hy + 1;
+        if (searchW > 40) {
+            query = textField(g, SEARCH, tr("cozywarpmenu.screen.search"), sx, sy, searchW, searchH, query, 12);
+            Pixel.icon(g, Pixel.SEARCH, sx + 5, sy + (searchH - 7) / 2f, P,
+                    isTextFocused(SEARCH) ? th.accentLight() : th.textMuted());
+        }
+
+        style().headerDivider(g, panelX + 10, panelY + 30, panelW - 20);
+
+        // ---- search results ----
+        String q = query.trim().toLowerCase(Locale.ROOT);
+        List<Hit> hits = q.isEmpty() ? List.of() : search(layout, q);
+        if (selected >= hits.size()) selected = Math.max(0, hits.size() - 1);
+        Hit sel = hits.isEmpty() ? null : hits.get(selected);
+
+        // ---- map ----
+        Pixel.box(g, mapX - 2, mapY - 2, mapW + 4, mapH + 4, P, 1, th.backgroundDeep());
+        drawGridDots(g, layout, th);
+
+        List<Placed> placed = new ArrayList<>();
+        for (Island island : layout.islands()) {
+            List<Warp> warps = island.warps().stream().filter(Warps::visible).toList();
+            if (warps.isEmpty()) continue;
+            boolean dimmed = !q.isEmpty() && hits.stream().noneMatch(h -> h.island() == island);
+            placed.add(place(island, warps, dimmed));
+        }
+
+        Placed openPl = updateIntent(placed, q.isEmpty() ? null : (sel == null ? "" : sel.island().id()));
+        Warp[] hovered = {null};
+
+        // the open list is on top of everything: islands below it ignore the mouse
+        boolean inPop = pop != null && hovered(pop[0], pop[1], pop[2], pop[3]);
+
+        for (Placed pl : placed) drawPicture(g, pl, th, layout.smooth());
+        for (Placed pl : placed) drawName(g, pl, th);
+        for (Placed pl : placed) {
+            if (inPop) continue;
+            if (pl.over()) {
+                Warp first = pl.warps().getFirst();
+                hovered[0] = first;
+                if (rightClick) toggleFavorite(first);
+            }
+            if (clicked(pl.x(), pl.y(), pl.w(), pl.h())) doWarp(pl.warps().getFirst());
+        }
+        if (openPl != null) drawList(g, openPl, th, sel, hovered);
+
+        drawQuickBar(g, layout, th, hovered);
+        if (!q.isEmpty()) {
+            float rw = Math.max(searchW, 190);
+            drawResults(g, hits, th, sx + searchW - rw, sy + searchH + 2, rw, hovered);
+        }
+
+        // Enter in the search field warps to the selected hit
+        if (textFieldEntered(SEARCH) && sel != null) doWarp(sel.warp());
+
+        // ---- footer: what a click would do ----
+        String hint;
+        if (!q.isEmpty()) {
+            hint = sel == null ? tr("cozywarpmenu.screen.noHits") : tr("cozywarpmenu.screen.enter", sel.label());
+        } else if (hovered[0] != null) {
+            Warp w = hovered[0];
+            String target = w.command() != null ? "/warp " + w.command() : w.displayName();
+            hint = Warps.locked(w) ? tr("cozywarpmenu.screen.locked", target) : tr("cozywarpmenu.screen.click", target);
+        } else {
+            hint = tr("cozywarpmenu.screen.hint");
+        }
+        if (CozyConfig.get().debug) hint = "[debug] " + hint;
+        Ui.text(g, hint, panelX + 12, panelY + panelH - 12, th.textSecondary(), 5f, false);
+    }
+
+    // ======================= hover intent =======================
+
+    /**
+     * Decides which island's list is open. Without a search: the list opens once the cursor rests or slows down
+     * on an island; it stays open while the cursor heads for it (a corridor from where it left the island to
+     * the list) and closes at once when the cursor goes anywhere else. With a search: the selected hit's island.
+     *
+     * @param searchIsland null without a search, else the island of the selected hit ("" for none)
+     * @return the island whose list is open this frame, or null
+     */
+    private Placed updateIntent(List<Placed> placed, String searchIsland) {
+        long now = System.nanoTime();
+        // cursor speed in map units per second, smoothed
+        if (!Float.isNaN(lastMx) && (mx != lastMx || my != lastMy)) {
+            float dt = Math.max(1e-3f, (now - lastFrameNs) / 1e9f);
+            float inst = (float) Math.hypot(mx - lastMx, my - lastMy) / dt;
+            speed = speed * 0.55f + inst * 0.45f;
+            lastMoveNs = now;
+        } else if (now - lastMoveNs > STILL_NS) {
+            speed *= 0.4f;
+        }
+        lastMx = mx;
+        lastMy = my;
+        lastFrameNs = now;
+
+        if (searchIsland != null) {
+            grace = false;
+            hoverId = null;
+            setOpen(searchIsland.isEmpty() ? null : searchIsland, now);
+            return layoutPop(placed);
+        }
+
+        boolean inPop = pop != null && hovered(pop[0], pop[1], pop[2], pop[3]);
+        String over = null;
+        if (!inPop) {
+            for (int i = placed.size() - 1; i >= 0; i--) {         // drawn last = on top
+                if (placed.get(i).over()) {
+                    over = placed.get(i).island().id();
+                    break;
+                }
+            }
+        }
+
+        if (!Objects.equals(over, hoverId)) {
+            String left = hoverId;
+            hoverId = over;
+            hoverSinceNs = now;
+            if (left != null && left.equals(openId) && over == null && !inPop) {
+                grace = true;                                       // maybe on the way to the list
+                graceUntilNs = now + GRACE_NS;
+                exitX = mx;
+                exitY = my;
+            }
+            if (over != null && !over.equals(openId)) grace = false;
+        }
+
+        if (openId != null) {
+            if (inPop || openId.equals(hoverId)) {
+                grace = false;
+            } else if (!grace || now > graceUntilNs || !inCorridor()) {
+                grace = false;
+                setOpen(null, now);
+            }
+        }
+
+        if (hoverId != null && !hoverId.equals(openId) && !grace) {
+            Placed p = find(placed, hoverId);
+            long dwell = now - hoverSinceNs;
+            float threshold = INTENT_SPEED_PER_MAP_WIDTH * mapW;
+            if (p != null && p.warps().size() > 1
+                    && ((dwell > INTENT_DWELL_NS && speed < threshold) || dwell > INTENT_MAX_WAIT_NS)) {
+                setOpen(hoverId, now);
+            }
+        }
+        return layoutPop(placed);
+    }
+
+    private void setOpen(String id, long now) {
+        if (Objects.equals(id, openId)) return;
+        openId = id;
+        openedNs = now;
+        if (id != null) UiSounds.hover();
+    }
+
+    /** Is the cursor between the point where it left the island and the open list? */
+    private boolean inCorridor() {
+        if (pop == null) return false;
+        float top = pop[1] - 6, bottom = pop[1] + pop[3] + 6;
+        float edge = popRight ? pop[0] : pop[0] + pop[2];
+        if (popRight ? mx >= edge : mx <= edge) return my >= top && my <= bottom;
+        float ax = popRight ? exitX - 3 : exitX + 3;
+        float d1 = cross(mx, my, ax, exitY, edge, top);
+        float d2 = cross(mx, my, edge, top, edge, bottom);
+        float d3 = cross(mx, my, edge, bottom, ax, exitY);
+        boolean neg = d1 < 0 || d2 < 0 || d3 < 0, pos = d1 > 0 || d2 > 0 || d3 > 0;
+        return !(neg && pos);
+    }
+
+    private static float cross(float px, float py, float qx, float qy, float rx, float ry) {
+        return (px - rx) * (qy - ry) - (qx - rx) * (py - ry);
+    }
+
+    /** Computes {@link #pop} for the open island, or clears it. */
+    private Placed layoutPop(List<Placed> placed) {
+        Placed p = openId == null ? null : find(placed, openId);
+        if (p == null || p.warps().size() < 2) {
+            pop = null;
+            return null;
+        }
+        float w = Text.width(p.island().displayName(), 5f) + POP_PAD * 2 + 4;
+        for (Warp warp : p.warps()) w = Math.max(w, rowWidth(warp));
+        float h = POP_PAD * 2 + POP_HEAD + p.warps().size() * ROW_H;
+        popRight = p.x() + p.w() / 2f < mapX + mapW / 2f;
+        float x = popRight ? p.x() + p.w() - 2 : p.x() - w + 2;
+        x = Math.max(panelX + 6, Math.min(x, panelX + panelW - 6 - w));
+        float y = Math.max(panelY + 34, Math.min(p.y() + p.dy() - 2, panelY + panelH - 32 - h));
+        pop = new float[]{Math.round(x * 3f) / 3f, Math.round(y * 3f) / 3f, w, h};
+        return p;
+    }
+
+    private static float rowWidth(Warp w) {
+        float tw = Text.width(w.displayName(), 5f) + 10;
+        if (w.command() != null) tw += Text.width("/warp " + w.command(), 4f) + 8;
+        String tag = tagLabel(w);
+        if (tag != null) tw += Text.width(tag, 4f) + 8;
+        return tw + POP_PAD * 2 + 6;
+    }
+
+    // ======================= drawing =======================
+
+    /** Faint dots on the grid so the map does not look empty. */
+    private void drawGridDots(GuiGraphicsExtractor g, WarpLayout layout, Theme th) {
+        int dot = Colors.withAlpha(th.line(), 0.35f);
+        for (int gx = 1; gx < layout.columns(); gx += 2) {
+            for (int gy = 1; gy < layout.rows(); gy += 2) {
+                Pixel.rect(g, mapX + gx * cell, mapY + gy * cell, P, P, dot);
+            }
+        }
+    }
+
+    /** An island with its animated position for this frame. */
+    private record Placed(Island island, List<Warp> warps, float x, float y, float w, float h, float dy,
+                          float lift, float dim, boolean over) {}
+
+    private Placed place(Island island, List<Warp> warps, boolean dimmed) {
+        float ix = mapX + island.x() * cell, iy = mapY + island.y() * cell;
+        float iw = island.w() * cell, ih = island.h() * cell;
+        String id = "island#" + island.id();
+        boolean over = hovered(ix, iy, iw, ih);
+        hoverSound(id, over);
+        boolean raised = over || island.id().equals(openId);
+        float lift = spring(id + "#lift", raised ? 1f : 0f, 280f, 20f);
+        float dim = anim(id + "#dim", dimmed ? 1f : 0f, 12f);
+        // gentle idle bob, each island in its own phase
+        float bob = (float) Math.sin(time() * 1.6f + (island.id().hashCode() & 255) * 0.07f) * 0.6f;
+        float dy = Math.round((bob - lift * 3f) * 3f) / 3f;
+        return new Placed(island, warps, ix, iy, iw, ih, dy, lift, dim, over);
+    }
+
+    private void drawPicture(GuiGraphicsExtractor g, Placed p, Theme th, boolean smooth) {
+        // shadow that tightens as the island rises
+        float shW = p.w() * (0.62f - p.lift() * 0.06f);
+        Pixel.box(g, p.x() + (p.w() - shW) / 2f, p.y() + p.h() - 4, shW, 3, P, 1,
+                Colors.withAlpha(0xFF000000, 0.28f - p.lift() * 0.08f));
+
+        Image picture = picture(p.island(), smooth);
+        float px = p.x(), py = p.y() + p.dy() - 6, pw = p.w(), ph = p.h() - 6;
+        int tint = Colors.lerp(0xFFFFFFFF, 0x55FFFFFF, p.dim());
+        if (picture != null && p.island().frame()) {
+            // a screenshot: a 16:9 card with a frame that lights up on hover
+            float fh = Math.min(ph, pw * 9f / 16f + 4), fy = py + ph - fh;
+            Pixel.framedBox(g, px, fy, pw, fh, P, 2, th.backgroundDeep(), Colors.lerp(th.line(), th.accent(), p.lift()));
+            Images.draw(g, picture, px + 2, fy + 2, pw - 4, fh - 4, 0f, Fit.COVER, tint);
+        } else if (picture != null) {
+            // draw() uploads the picture on first use; until then (or if it failed) show the icon box
+            Images.draw(g, picture, px, py, pw, ph, 0f, Fit.CONTAIN, tint);
+        }
+        if (picture == null || !picture.isReady()) {
+            Pixel.framedBox(g, px + 2, py + 2, pw - 4, ph - 4, P, 2, th.card(), th.line());
+            ItemStack icon = icon(p.island());
+            if (!icon.isEmpty()) Ui.item(g, icon, px + pw / 2f - 8, py + ph / 2f - 8, 16);
+        }
+    }
+
+    private void drawName(GuiGraphicsExtractor g, Placed p, Theme th) {
+        float size = 6f;
+        String name = p.island().displayName();
+        int color = Colors.lerp(Colors.lerp(th.text(), th.accentLight(), p.lift()), th.textMuted(), p.dim());
+        String more = p.warps().size() > 1 ? "+" + (p.warps().size() - 1) : null;
+        float moreW = more == null ? 0 : Text.width(more, 4f) + 6;
+        float nw = Text.width(name, size) + (more == null ? 0 : moreW + 3);
+        float nx = p.x() + (p.w() - nw) / 2f, ny = p.y() + p.h() - 6 + p.dy() * 0.5f;
+        Ui.text(g, name, nx, ny, color, size, true);
+        if (more != null) {
+            float bx = nx + Text.width(name, size) + 3;
+            Pixel.box(g, bx, ny - 0.5f, moreW, 7, P, 1, Colors.lerp(th.chip(), th.backgroundDeep(), p.dim() * 0.6f));
+            Ui.text(g, more, bx + 3, ny + 1, Colors.lerp(th.accentLight(), th.textMuted(), p.dim()), 4f, false);
+        }
+    }
+
+    /** The list of all warps of the open island. */
+    private void drawList(GuiGraphicsExtractor g, Placed p, Theme th, Hit sel, Warp[] hoveredOut) {
+        float t = Math.min(1f, (System.nanoTime() - openedNs) / 160_000_000f);
+        float ease = 1f + 2.2f * (float) Math.pow(t - 1, 3) + 1.2f * (float) Math.pow(t - 1, 2);  // easeOutBack
+        float x = pop[0], y = pop[1] + Math.round((1f - ease) * 4f * 3f) / 3f, w = pop[2], h = pop[3];
+
+        Pixel.box(g, x + 2, y + 3, w, h, P, 1, Colors.withAlpha(0xFF000000, 0.3f));
+        Pixel.framedBox(g, x, y, w, h, P, 2, th.card(), th.line());
+        Ui.text(g, p.island().displayName(), x + POP_PAD + 3, y + POP_PAD + 2, th.textMuted(), 5f, false);
+
+        float ry = y + POP_PAD + POP_HEAD;
+        for (Warp w0 : p.warps()) {
+            String rid = "row#" + p.island().id() + "#" + w0.id();
+            boolean over = hoverSound(rid, hovered(x + 2, ry, w - 4, ROW_H));
+            boolean selRow = sel != null && sel.warp() == w0;
+            float hv = anim(rid + "#hover", over || selRow ? 1f : 0f, 20f);
+            boolean locked = CozyConfig.get().greyLockedWarps && Warps.locked(w0);
+            boolean fav = CozyConfig.get().favoriteWarps.contains(w0.id());
+
+            if (hv > 0.01f) Pixel.rect(g, x + 2, ry, w - 4, ROW_H, Colors.withAlpha(th.accent(), hv));
+            int fg = Colors.lerp(locked ? LOCK_GREY : th.text(), th.onAccent(), hv);
+            int dim = Colors.lerp(locked ? LOCK_GREY : th.textMuted(), th.onAccent(), hv * 0.8f);
+
+            Ui.text(g, fav ? "*" : ">", x + POP_PAD + 3, ry + 2.5f, fav ? th.accentLight() : dim, 5f, false);
+            Ui.text(g, w0.displayName(), x + POP_PAD + 10, ry + 2.5f, fg, 5f, false);
+            float rx = x + w - POP_PAD - 3;
+            if (w0.command() != null) {
+                String cmd = "/warp " + w0.command();
+                rx -= Text.width(cmd, 4f);
+                Ui.text(g, cmd, rx, ry + 3.5f, dim, 4f, false);
+                rx -= 6;
+            }
+            String tag = tagLabel(w0);
+            if (tag != null) {
+                float tw = Text.width(tag, 4f) + 4;
+                rx -= tw;
+                Pixel.box(g, rx, ry + 2, tw, 6, P, 1, th.chip());
+                Ui.text(g, tag, rx + 2, ry + 3, th.accentLight(), 4f, false);
+            }
+
+            if (over) {
+                hoveredOut[0] = w0;
+                if (rightClick) toggleFavorite(w0);
+                if (clicked(x + 2, ry, w - 4, ROW_H)) doWarp(w0);
+            }
+            ry += ROW_H;
+        }
+    }
+
+    /** Favourites and the last warps, as chips above the hint line. */
+    private void drawQuickBar(GuiGraphicsExtractor g, WarpLayout layout, Theme th, Warp[] hoveredOut) {
+        float x = panelX + 12, y = panelY + panelH - 12 - BAR_H - 4;
+        x = quickGroup(g, layout, th, tr("cozywarpmenu.screen.favorites"), CozyConfig.get().favoriteWarps, x, y, hoveredOut, "fav");
+        Pixel.rect(g, x + 2, y + 2, P, BAR_H - 4, th.line());
+        quickGroup(g, layout, th, tr("cozywarpmenu.screen.recent"), CozyConfig.get().recentWarps, x + 8, y, hoveredOut, "recent");
+    }
+
+    private float quickGroup(GuiGraphicsExtractor g, WarpLayout layout, Theme th, String label, Iterable<String> ids,
+                             float x, float y, Warp[] hoveredOut, String key) {
+        Ui.text(g, label, x, y + 3, th.textMuted(), 5f, false);
+        x += Text.width(label, 5f) + 5;
+        for (String id : ids) {
+            Warp w = findWarp(layout, id);
+            if (w == null || !Warps.visible(w)) continue;
+            String name = shortLabel(layout, w);
+            float cw = Text.width(name, 5f) + 10;
+            if (x + cw > panelX + panelW - 12) break;
+            String cid = "quick#" + key + "#" + id;
+            boolean over = hoverSound(cid, hovered(x, y, cw, BAR_H));
+            float t = anim(cid + "#hover", over ? 1f : 0f, 18f);
+            style().chip(g, name, x, y - t, cw, BAR_H, Colors.lerp(th.chip(), th.accent(), t), Colors.lerp(th.text(), th.onAccent(), t));
+            if (over) {
+                hoveredOut[0] = w;
+                if (rightClick) toggleFavorite(w);
+            }
+            if (clicked(x, y, cw, BAR_H)) doWarp(w);
+            x += cw + 3;
+        }
+        return x + 3;
+    }
+
+    /** Dropdown under the search field. */
+    private void drawResults(GuiGraphicsExtractor g, List<Hit> hits, Theme th, float x, float y, float w, Warp[] hoveredOut) {
+        float rh = 16, h = Math.max(1, hits.size()) * rh + 4;
+        Pixel.box(g, x + 2, y + 3, w, h, P, 1, Colors.withAlpha(0xFF000000, 0.3f));
+        Pixel.framedBox(g, x, y, w, h, P, 2, th.card(), th.line());
+        if (hits.isEmpty()) {
+            Ui.text(g, tr("cozywarpmenu.screen.noHits"), x + 6, y + 5, th.textMuted(), 5f, false);
+            return;
+        }
+        float ry = y + 2;
+        for (int i = 0; i < hits.size(); i++) {
+            Hit hit = hits.get(i);
+            boolean over = hovered(x + 2, ry, w - 4, rh);
+            if (over && mx != lastMxForResults) selected = i;
+            boolean sel = i == selected;
+            if (sel) Pixel.rect(g, x + 2, ry, w - 4, rh, th.accent());
+            int fg = sel ? th.onAccent() : th.text();
+            Ui.text(g, hit.label(), x + 6, ry + 2f, fg, 5f, false);
+            Ui.text(g, hit.island().displayName(), x + 6, ry + 9.5f, sel ? th.onAccent() : th.textMuted(), 4f, false);
+            if (hit.warp().command() != null) {
+                String cmd = "/warp " + hit.warp().command();
+                Ui.text(g, cmd, x + w - 6 - Text.width(cmd, 4f), ry + 6, sel ? th.onAccent() : th.textMuted(), 4f, false);
+            }
+            if (over) hoveredOut[0] = hit.warp();
+            if (clicked(x + 2, ry, w - 4, rh)) doWarp(hit.warp());
+            ry += rh;
+        }
+        lastMxForResults = mx;
+    }
+
+    private float lastMxForResults = Float.NaN;
+
+    // ======================= search =======================
+
+    private record Hit(Island island, Warp warp, String label) {}
+
+    private static List<Hit> search(WarpLayout layout, String q) {
+        List<Hit> exact = new ArrayList<>(), rest = new ArrayList<>();
+        for (Island island : layout.islands()) {
+            for (Warp w : island.warps()) {
+                if (!Warps.visible(w)) continue;
+                String label = label(island, w);
+                boolean isExact = q.equals(w.command()) || w.aliases().contains(q);
+                String all = (label + " " + island.displayName() + " " + w.displayName() + " "
+                        + Objects.toString(w.command(), "") + " " + String.join(" ", w.aliases())).toLowerCase(Locale.ROOT);
+                if (isExact) exact.add(new Hit(island, w, label));
+                else if (all.contains(q)) rest.add(new Hit(island, w, label));
+            }
+        }
+        exact.addAll(rest);
+        return exact.size() > MAX_RESULTS ? exact.subList(0, MAX_RESULTS) : exact;
+    }
+
+    /** An island's first warp is its spawn; outside the island's own list it is called by the island name. */
+    private static String label(Island island, Warp w) {
+        return island.warps().getFirst() == w || "Spawn".equals(w.name()) ? island.displayName() : w.displayName();
+    }
+
+    private static String shortLabel(WarpLayout layout, Warp w) {
+        for (Island island : layout.islands()) if (island.warps().contains(w)) return label(island, w);
+        return w.displayName();
+    }
+
+    private static String tagLabel(Warp w) {
+        if (w.hasTag("bingo")) return "Bingo";
+        if (w.hasTag("event")) return "Event";
+        return null;
+    }
+
+    private static Placed find(List<Placed> placed, String id) {
+        for (Placed p : placed) if (p.island().id().equals(id)) return p;
+        return null;
+    }
+
+    private static Warp findWarp(WarpLayout layout, String id) {
+        for (Island island : layout.islands()) for (Warp w : island.warps()) if (w.id().equals(id)) return w;
+        return null;
+    }
+
+    // ======================= actions =======================
+
+    private void toggleFavorite(Warp w) {
+        CozyConfig c = CozyConfig.get();
+        if (!c.favoriteWarps.remove(w.id())) c.favoriteWarps.add(w.id());
+        CozyConfig.save();
+        UiSounds.click();
+    }
+
+    private void doWarp(Warp warp) {
+        if (warped) return;
+        if (!Warps.warp(warp, menu)) {
+            UiSounds.remove();
+            return;
+        }
+        warped = true;
+        UiSounds.confirm();
+        CozyConfig c = CozyConfig.get();
+        c.recentWarps.remove(warp.id());
+        c.recentWarps.addFirst(warp.id());
+        while (c.recentWarps.size() > MAX_RECENT) c.recentWarps.removeLast();
+        CozyConfig.save();
+        // Command warps: close our screen (and Hypixel's menu). Slot warps: Hypixel closes the menu itself.
+        if (warp.command() != null) onClose();
+    }
+
+    private static Image picture(Island island, boolean smooth) {
+        if (island.texture() == null) return null;
+        Identifier id = Identifier.tryParse(island.texture());
+        if (id == null) return null;
+        Image img = Images.pack(id, smooth ? FilterMode.LINEAR : FilterMode.NEAREST);
+        return img.isFailed() ? null : img;
+    }
+
+    private static ItemStack icon(Island island) {
+        if (island.icon() == null) return ItemStack.EMPTY;
+        Identifier id = Identifier.tryParse(island.icon());
+        if (id == null) return ItemStack.EMPTY;
+        return BuiltInRegistries.ITEM.getOptional(id).map(ItemStack::new).orElse(ItemStack.EMPTY);
+    }
+
+    // ======================= input =======================
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+        if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) rightClick = true;
+        return super.mouseClicked(event, doubleClick);
+    }
+
+    /** Typing anywhere goes into the search field. */
+    @Override
+    public boolean charTyped(CharacterEvent event) {
+        if (!isTextFocused()) focusTextField(SEARCH);
+        selected = 0;
+        return super.charTyped(event);
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (!query.isBlank() && isTextFocused(SEARCH)) {
+            if (event.key() == InputConstants.KEY_DOWN) {
+                selected++;
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_UP) {
+                selected = Math.max(0, selected - 1);
+                return true;
+            }
+            if (event.key() == InputConstants.KEY_BACKSPACE) selected = 0;
+        }
+        return super.keyPressed(event);
+    }
+
+    @Override
+    public void onClose() {
+        closeSound();
+        Minecraft mc = Minecraft.getInstance();
+        if (menu != null && mc.player != null) {
+            mc.player.closeContainer();      // tells Hypixel the menu is closed and clears the screen
+        } else {
+            super.onClose();
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        // Hypixel closed or replaced the menu behind us (e.g. after a Rift warp)
+        Minecraft mc = Minecraft.getInstance();
+        if (menu != null && mc.player != null && mc.player.containerMenu != menu) {
+            mc.setScreenAndShow(null);
+        }
+    }
+}

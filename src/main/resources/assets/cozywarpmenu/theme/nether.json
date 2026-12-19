@@ -1,0 +1,24 @@
+{
+  "name": "Nether",
+  "description": "Warm · lava-orange",
+  "light": false,
+  "colors": {
+    "background": "#2A0D0D",
+    "background_deep": "#1D0808",
+    "panel": "#2A1010",
+    "sidebar": "#200B0B",
+    "card": "#351414",
+    "hover": "#401818",
+    "line": "#6A2A22",
+    "highlight": "#4A1C18",
+    "field": "#200B0B",
+    "chip": "#3D1714",
+    "text": "#FFECE6",
+    "text_secondary": "#D39C90",
+    "accent": "#FF6A3D",
+    "on_accent": "#1D0808",
+    "success": "#9EE05E",
+    "success_background": "#2A3A12",
+    "shadow": "#0000008C"
+  }
+}
