@@ -7,7 +7,7 @@
       "id": "jerry",
       "name": "Jerry's Workshop",
       "x": 1,
-      "y": 0,
+      "y": 1,
       "w": 5,
       "h": 4,
       "texture": "cozywarpmenu:textures/island/jerry.png",
@@ -31,7 +31,7 @@
       "id": "galatea",
       "name": "Galatea",
       "x": 0,
-      "y": 5,
+      "y": 6,
       "w": 7,
       "h": 5,
       "texture": "cozywarpmenu:textures/island/galatea.png",
@@ -240,7 +240,7 @@
     {
       "id": "crimson",
       "name": "Crimson Isle",
-      "x": 21,
+      "x": 22,
       "y": 0,
       "w": 15,
       "h": 10,
@@ -447,7 +447,7 @@
     {
       "id": "barn",
       "name": "The Barn",
-      "x": 27,
+      "x": 26,
       "y": 16,
       "w": 5,
       "h": 5,
@@ -583,7 +583,7 @@
     {
       "id": "home",
       "name": "Private Island",
-      "x": 1,
+      "x": 0,
       "y": 14,
       "w": 5,
       "h": 5,
@@ -604,7 +604,7 @@
     {
       "id": "garden",
       "name": "The Garden",
-      "x": 6,
+      "x": 7,
       "y": 15,
       "w": 6,
       "h": 5,

@@ -69,7 +69,7 @@ public abstract class CozyScreen extends UiScreen {
         }
     }
 
-    /** Logo tile, name and a subtitle; the name shrinks until it fits into {@code maxW}. */
+    /** Logo tile, name and a subtitle (may be null); the name shrinks until it fits into {@code maxW}. */
     protected void drawBrand(GuiGraphicsExtractor g, float x, float y, float maxW, String subtitle) {
         Theme th = ThemeManager.current();
         float size = 18;
@@ -80,6 +80,10 @@ public abstract class CozyScreen extends UiScreen {
         float tx = x + size + 6;
         float nameSize = 10f;
         while (nameSize > 7f && tx + Ui.textWidth("CozyWarpMenu", nameSize) > x + maxW) nameSize -= 1f;
+        if (subtitle == null) {                                   // name alone, centred on the logo
+            Ui.text(g, "CozyWarpMenu", tx, y + (size - nameSize) / 2f + 1, Colors.wave(th.accentLight(), .5f, .3f), nameSize, false);
+            return;
+        }
         Ui.text(g, "CozyWarpMenu", tx, y + 1.5f, Colors.wave(th.accentLight(), .5f, .3f), nameSize, false);
         Ui.text(g, subtitle, tx, y + 11, th.textSecondary(), 5f, false);
     }

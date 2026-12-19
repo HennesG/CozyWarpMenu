@@ -137,6 +137,15 @@ public final class Images {
 
     public static void draw(GuiGraphicsExtractor g, Image img, float x, float y, float w, float h,
                             float radius, Fit fit, int tint) {
+        draw(g, img, x, y, w, h, radius, fit, tint, true);
+    }
+
+    /**
+     * @param snap round the rectangle to whole screen pixels (crisp edges). Pass false for pictures that move
+     *             slowly: snapped, they jump from pixel to pixel instead of gliding.
+     */
+    public static void draw(GuiGraphicsExtractor g, Image img, float x, float y, float w, float h,
+                            float radius, Fit fit, int tint, boolean snap) {
         if (w <= 0 || h <= 0 || !img.prepare()) return;
 
         float imgAspect = (float) img.width() / img.height();
@@ -167,7 +176,7 @@ public final class Images {
             case STRETCH -> { }
         }
 
-        float[] r = Ui.snapRect(g, dx, dy, dw, dh);
+        float[] r = snap ? Ui.snapRect(g, dx, dy, dw, dh) : new float[]{dx, dy, dw, dh};
         float rad = Math.max(0f, Math.min(radius, Math.min(r[2], r[3]) / 2f));
 
         g.guiRenderState.addGuiElement(new ImageRenderState(

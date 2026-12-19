@@ -47,7 +47,9 @@ import java.util.Objects;
  */
 public class WarpMenuScreen extends CozyScreen {
 
-    private static final String SEARCH = "search";
+    private static final int MAX_QUERY = 24;
+    private static final String[] GEAR = {
+            "..#.#..", ".#####.", "##...##", ".#...#.", "##...##", ".#####.", "..#.#.."};
     private static final int LOCK_GREY = 0xFF6B6B78;
     private static final int MAX_RESULTS = 7;
     private static final int MAX_RECENT = 3;
@@ -69,6 +71,8 @@ public class WarpMenuScreen extends CozyScreen {
     private int selected;
     private boolean warped;
     private boolean rightClick;
+    private boolean enterPressed;
+    private boolean typing;
 
     // layout, recomputed every frame
     private float panelX, panelY, panelW, panelH;
@@ -101,7 +105,7 @@ public class WarpMenuScreen extends CozyScreen {
         panelX = Math.round((vw - panelW) / 2f);
         panelY = Math.round((vh - panelH) / 2f);
 
-        float headerH = 34, footerH = 14 + BAR_H + 4, pad = 10;
+        float headerH = 34, footerH = BAR_H + 8, pad = 10;
         float areaX = panelX + pad, areaY = panelY + headerH, areaW = panelW - pad * 2, areaH = panelH - headerH - footerH - 4;
         cell = (float) Math.floor(Math.min(areaW / layout.columns(), areaH / layout.rows()) * 3f) / 3f;
         mapW = cell * layout.columns();
@@ -125,19 +129,12 @@ public class WarpMenuScreen extends CozyScreen {
         Theme th = ThemeManager.current();
         style().panel(g, panelX, panelY, panelW, panelH);
 
-        // ---- header: brand, search, buttons ----
+        // ---- header: brand, (Hypixel menu), settings gear ----
         float hy = panelY + 9;
-        drawBrand(g, panelX + 11, hy, 120, tr(Layouts.RIFT.equals(layoutId)
-                ? "cozywarpmenu.screen.subtitle.rift" : "cozywarpmenu.screen.subtitle"));
+        drawBrand(g, panelX + 11, hy, 120, null);
 
-        float escW = 19, chipH = 11, chipY = hy + 3;
-        float x = panelX + panelW - 11 - escW;
-        if (chipButton(g, "esc", "ESC", x, chipY, escW, chipH)) onClose();
-
-        String settings = tr("cozywarpmenu.screen.settings");
-        float setW = Text.width(settings, 5f) + 12;
-        x -= setW + 4;
-        if (chipButton(g, "settings", settings, x, chipY, setW, chipH)) {
+        float gs = 15, x = panelX + panelW - 11 - gs;
+        if (gearButton(g, x, hy + 1.5f, gs)) {
             Minecraft.getInstance().setScreenAndShow(new SettingsScreen(this));
             return;
         }
@@ -146,19 +143,11 @@ public class WarpMenuScreen extends CozyScreen {
             String hypixel = tr("cozywarpmenu.screen.hypixel");
             float hw = Text.width(hypixel, 5f) + 12;
             x -= hw + 4;
-            if (chipButton(g, "hypixel", hypixel, x, chipY, hw, chipH)) {
+            if (chipButton(g, "hypixel", hypixel, x, hy + 3.5f, hw, 11)) {
                 MenuReplacer.allowOnce(original);
                 Minecraft.getInstance().setScreenAndShow(original);
                 return;
             }
-        }
-
-        float searchW = Math.min(140, x - 8 - (panelX + 150)), searchH = 16;
-        float sx = x - 8 - searchW, sy = hy + 1;
-        if (searchW > 40) {
-            query = textField(g, SEARCH, tr("cozywarpmenu.screen.search"), sx, sy, searchW, searchH, query, 12);
-            Pixel.icon(g, Pixel.SEARCH, sx + 5, sy + (searchH - 7) / 2f, P,
-                    isTextFocused(SEARCH) ? th.accentLight() : th.textMuted());
         }
 
         style().headerDivider(g, panelX + 10, panelY + 30, panelW - 20);
@@ -202,26 +191,15 @@ public class WarpMenuScreen extends CozyScreen {
 
         drawQuickBar(g, layout, th, hovered);
         if (!q.isEmpty()) {
-            float rw = Math.max(searchW, 190);
-            drawResults(g, hits, th, sx + searchW - rw, sy + searchH + 2, rw, hovered);
+            float rw = 190, rx = x - 6 - rw, ry = hy + 1;
+            drawSearchPill(g, th, rx, ry, rw, 16);
+            drawResults(g, hits, th, rx, ry + 18, rw, hovered);
         }
 
-        // Enter in the search field warps to the selected hit
-        if (textFieldEntered(SEARCH) && sel != null) doWarp(sel.warp());
+        // Enter warps to the selected hit
+        if (enterPressed && sel != null) doWarp(sel.warp());
+        enterPressed = false;
 
-        // ---- footer: what a click would do ----
-        String hint;
-        if (!q.isEmpty()) {
-            hint = sel == null ? tr("cozywarpmenu.screen.noHits") : tr("cozywarpmenu.screen.enter", sel.label());
-        } else if (hovered[0] != null) {
-            Warp w = hovered[0];
-            String target = w.command() != null ? "/warp " + w.command() : w.displayName();
-            hint = Warps.locked(w) ? tr("cozywarpmenu.screen.locked", target) : tr("cozywarpmenu.screen.click", target);
-        } else {
-            hint = tr("cozywarpmenu.screen.hint");
-        }
-        if (CozyConfig.get().debug) hint = "[debug] " + hint;
-        Ui.text(g, hint, panelX + 12, panelY + panelH - 12, th.textSecondary(), 5f, false);
     }
 
     // ======================= hover intent =======================
@@ -377,18 +355,14 @@ public class WarpMenuScreen extends CozyScreen {
         boolean raised = over || island.id().equals(openId);
         float lift = spring(id + "#lift", raised ? 1f : 0f, 280f, 20f);
         float dim = anim(id + "#dim", dimmed ? 1f : 0f, 12f);
-        // gentle idle bob, each island in its own phase
-        float bob = (float) Math.sin(time() * 1.6f + (island.id().hashCode() & 255) * 0.07f) * 0.6f;
-        float dy = Math.round((bob - lift * 3f) * 3f) / 3f;
+        // gentle idle bob, each island in its own phase; not snapped to pixels, so it moves smoothly
+        // framed screenshots stay put: their pixel frame could not glide along with the picture
+        float bob = island.frame() ? 0f : (float) Math.sin(time() * 1.4f + (island.id().hashCode() & 255) * 0.07f) * 1.2f;
+        float dy = bob - lift * 3f;
         return new Placed(island, warps, ix, iy, iw, ih, dy, lift, dim, over);
     }
 
     private void drawPicture(GuiGraphicsExtractor g, Placed p, Theme th, boolean smooth) {
-        // shadow that tightens as the island rises
-        float shW = p.w() * (0.62f - p.lift() * 0.06f);
-        Pixel.box(g, p.x() + (p.w() - shW) / 2f, p.y() + p.h() - 4, shW, 3, P, 1,
-                Colors.withAlpha(0xFF000000, 0.28f - p.lift() * 0.08f));
-
         Image picture = picture(p.island(), smooth);
         float px = p.x(), py = p.y() + p.dy() - 6, pw = p.w(), ph = p.h() - 6;
         int tint = Colors.lerp(0xFFFFFFFF, 0x55FFFFFF, p.dim());
@@ -396,10 +370,10 @@ public class WarpMenuScreen extends CozyScreen {
             // a screenshot: a 16:9 card with a frame that lights up on hover
             float fh = Math.min(ph, pw * 9f / 16f + 4), fy = py + ph - fh;
             Pixel.framedBox(g, px, fy, pw, fh, P, 2, th.backgroundDeep(), Colors.lerp(th.line(), th.accent(), p.lift()));
-            Images.draw(g, picture, px + 2, fy + 2, pw - 4, fh - 4, 0f, Fit.COVER, tint);
+            Images.draw(g, picture, px + 2, fy + 2, pw - 4, fh - 4, 0f, Fit.COVER, tint, !smooth);
         } else if (picture != null) {
             // draw() uploads the picture on first use; until then (or if it failed) show the icon box
-            Images.draw(g, picture, px, py, pw, ph, 0f, Fit.CONTAIN, tint);
+            Images.draw(g, picture, px, py, pw, ph, 0f, Fit.CONTAIN, tint, !smooth);
         }
         if (picture == null || !picture.isReady()) {
             Pixel.framedBox(g, px + 2, py + 2, pw - 4, ph - 4, P, 2, th.card(), th.line());
@@ -415,7 +389,7 @@ public class WarpMenuScreen extends CozyScreen {
         String more = p.warps().size() > 1 ? "+" + (p.warps().size() - 1) : null;
         float moreW = more == null ? 0 : Text.width(more, 4f) + 6;
         float nw = Text.width(name, size) + (more == null ? 0 : moreW + 3);
-        float nx = p.x() + (p.w() - nw) / 2f, ny = p.y() + p.h() - 6 + p.dy() * 0.5f;
+        float nx = p.x() + (p.w() - nw) / 2f, ny = p.y() + p.h() - 6 - Math.round(p.lift() * 1.5f * 3f) / 3f;
         Ui.text(g, name, nx, ny, color, size, true);
         if (more != null) {
             float bx = nx + Text.width(name, size) + 3;
@@ -473,9 +447,9 @@ public class WarpMenuScreen extends CozyScreen {
         }
     }
 
-    /** Favourites and the last warps, as chips above the hint line. */
+    /** Favourites and the last warps, as chips at the bottom of the panel. */
     private void drawQuickBar(GuiGraphicsExtractor g, WarpLayout layout, Theme th, Warp[] hoveredOut) {
-        float x = panelX + 12, y = panelY + panelH - 12 - BAR_H - 4;
+        float x = panelX + 12, y = panelY + panelH - 8 - BAR_H;
         x = quickGroup(g, layout, th, tr("cozywarpmenu.screen.favorites"), CozyConfig.get().favoriteWarps, x, y, hoveredOut, "fav");
         Pixel.rect(g, x + 2, y + 2, P, BAR_H - 4, th.line());
         quickGroup(g, layout, th, tr("cozywarpmenu.screen.recent"), CozyConfig.get().recentWarps, x + 8, y, hoveredOut, "recent");
@@ -503,6 +477,28 @@ public class WarpMenuScreen extends CozyScreen {
             x += cw + 3;
         }
         return x + 3;
+    }
+
+    /** Square button with a pixel gear; returns true when clicked. */
+    private boolean gearButton(GuiGraphicsExtractor g, float x, float y, float s) {
+        Theme th = ThemeManager.current();
+        boolean over = hoverSound("gear", hovered(x, y, s, s));
+        float t = anim("gear#hover", over ? 1f : 0f, 18f);
+        Pixel.box(g, x, y - t, s, s, P, 1, Colors.lerp(th.card(), th.hover(), t));
+        Pixel.icon(g, GEAR, x + (s - 7 * P) / 2f, y - t + (s - 7 * P) / 2f, P, Colors.lerp(th.textSecondary(), th.accentLight(), t));
+        boolean c = clicked(x, y, s, s);
+        if (c) UiSounds.click();
+        return c;
+    }
+
+    /** What has been typed so far; there is no search field until the first key. */
+    private void drawSearchPill(GuiGraphicsExtractor g, Theme th, float x, float y, float w, float h) {
+        Pixel.framedBox(g, x, y, w, h, P, 2, th.backgroundDeep(), th.accent());
+        Pixel.icon(g, Pixel.SEARCH, x + 5, y + (h - 7) / 2f, P, th.accentLight());
+        Ui.text(g, query, x + 15, y + 5, th.text(), 5f, false);
+        if ((System.nanoTime() / 500_000_000L) % 2 == 0) {
+            Pixel.rect(g, x + 16 + Text.width(query, 5f), y + 4, P, 8, th.accentLight());
+        }
     }
 
     /** Dropdown under the search field. */
@@ -633,26 +629,50 @@ public class WarpMenuScreen extends CozyScreen {
         return super.mouseClicked(event, doubleClick);
     }
 
-    /** Typing anywhere goes into the search field. */
+    /** The search has no field: typing anywhere searches. Text input must be on for characters to arrive. */
+    @Override
+    protected void init() {
+        super.init();
+        if (!typing) {
+            typing = true;
+            Minecraft.getInstance().textInputManager().startTextInput(this);
+        }
+    }
+
+    @Override
+    public void removed() {
+        if (typing) {
+            typing = false;
+            Minecraft.getInstance().textInputManager().stopTextInput(this);
+        }
+        super.removed();
+    }
+
     @Override
     public boolean charTyped(CharacterEvent event) {
-        if (!isTextFocused()) focusTextField(SEARCH);
+        int cp = event.codepoint();
+        if (cp < 32 || cp == 127 || query.length() >= MAX_QUERY) return true;
+        if (query.isEmpty() && cp == ' ') return true;
+        query += new String(Character.toChars(cp));
         selected = 0;
-        return super.charTyped(event);
+        return true;
     }
 
     @Override
     public boolean keyPressed(KeyEvent event) {
-        if (!query.isBlank() && isTextFocused(SEARCH)) {
-            if (event.key() == InputConstants.KEY_DOWN) {
-                selected++;
-                return true;
+        if (!query.isEmpty()) {
+            switch (event.key()) {
+                case InputConstants.KEY_DOWN -> selected++;
+                case InputConstants.KEY_UP -> selected = Math.max(0, selected - 1);
+                case InputConstants.KEY_BACKSPACE -> {
+                    query = event.hasControlDown() ? "" : query.substring(0, query.length() - 1);
+                    selected = 0;
+                }
+                case InputConstants.KEY_ESCAPE -> query = "";
+                case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> enterPressed = true;
+                default -> { return super.keyPressed(event); }
             }
-            if (event.key() == InputConstants.KEY_UP) {
-                selected = Math.max(0, selected - 1);
-                return true;
-            }
-            if (event.key() == InputConstants.KEY_BACKSPACE) selected = 0;
+            return true;
         }
         return super.keyPressed(event);
     }
