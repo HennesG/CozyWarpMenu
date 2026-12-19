@@ -8,6 +8,8 @@ Click a warp and you are on your way.
 ## Features
 
 - Island map with springy hover animations and soft UI sounds
+- Islands with several warps open a list when you slow down on them, so passing over an island opens nothing
+- Favourites (right-click a warp) and your last warps as a quick bar
 - Search: just start typing, press **Enter** to take the first hit
 - Rift map on a render of the whole Rift; clicks the matching eye in the Porhtal menu and shows each warp's Rift Time cost
 - Remembers warps Hypixel refused as "not unlocked" and greys them out
@@ -39,7 +41,10 @@ Layout format:
 }
 ```
 
-`command` is the argument of `/warp`. Warps without a command use `"slot"`: text the item name in the open menu must contain.
+An optional `"background"` (a texture id) draws one picture under the whole map; islands without their own
+`texture` then become labels on it (the Rift map works like this).
+
+`command` is the argument of `/warp`. Warps without a command use `"slot"`: text that the item name or lore in the open menu must contain.
 `tags` (e.g. `["bingo"]`) can be hidden in the settings.
 
 ## Building
